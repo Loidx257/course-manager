@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { studentSchema } from "@/lib/validators";
+import { getCurrentMonth, getMonthRange } from "@/lib/date-utils";
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 
@@ -27,6 +28,9 @@ export async function GET(request: Request) {
       ];
     }
 
+    const { year, month } = getCurrentMonth();
+    const { start: monthStart, end: monthEnd } = getMonthRange(year, month);
+
     const [students, completedRecords] = await Promise.all([
       prisma.student.findMany({
         where,
@@ -46,18 +50,30 @@ export async function GET(request: Request) {
         },
         select: {
           actualDuration: true,
-          schedule: { select: { studentId: true } },
+          schedule: { select: { studentId: true, plannedDate: true } },
         },
       }),
     ]);
 
     const completedMinutesByStudent = new Map<string, number>();
+    const currentMonthMinutesByStudent = new Map<string, number>();
     for (const record of completedRecords) {
       const studentId = record.schedule.studentId;
+      const actualDuration = record.actualDuration || 0;
       completedMinutesByStudent.set(
         studentId,
-        (completedMinutesByStudent.get(studentId) || 0) + (record.actualDuration || 0)
+        (completedMinutesByStudent.get(studentId) || 0) + actualDuration
       );
+
+      if (
+        record.schedule.plannedDate >= monthStart &&
+        record.schedule.plannedDate <= monthEnd
+      ) {
+        currentMonthMinutesByStudent.set(
+          studentId,
+          (currentMonthMinutesByStudent.get(studentId) || 0) + actualDuration
+        );
+      }
     }
 
     return NextResponse.json(
@@ -66,6 +82,7 @@ export async function GET(request: Request) {
         progress: {
           totalMinutes: student.totalCourseMinutes,
           completedMinutes: completedMinutesByStudent.get(student.id) || 0,
+          currentMonthMinutes: currentMonthMinutesByStudent.get(student.id) || 0,
         },
       }))
     );

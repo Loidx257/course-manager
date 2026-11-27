@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { CourseProgress } from "@/components/shared/course-progress";
+import { formatDuration } from "@/lib/date-utils";
 import { Plus, Search } from "lucide-react";
 
 interface StudentListItem {
@@ -22,6 +23,7 @@ interface StudentListItem {
   progress?: {
     completedMinutes: number;
     totalMinutes: number | null;
+    currentMonthMinutes: number;
   };
 }
 
@@ -135,6 +137,12 @@ export default function StudentsPage() {
                     completedMinutes={s.progress?.completedMinutes || 0}
                     totalMinutes={s.progress?.totalMinutes}
                   />
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-gray-500">本月已上</span>
+                    <span className="font-medium text-blue-600">
+                      {formatDuration(s.progress?.currentMonthMinutes || 0)}
+                    </span>
+                  </div>
                 </div>
                 <svg className="w-5 h-5 text-gray-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
